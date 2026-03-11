@@ -109,6 +109,7 @@ export const RendererClientMessageName = {
   FetchLastMigrations: 'fetch-last-migrations',
   ImportDataFromV2Backup: 'import-data-from-v2-backup',
   CapturePlayerView: 'capture-player-view',
+  GenerateGrenadeScreenshots: 'generate-grenade-screenshots',
 } as const;
 
 export type RendererClientMessageName = (typeof RendererClientMessageName)[keyof typeof RendererClientMessageName];

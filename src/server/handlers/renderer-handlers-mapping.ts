@@ -220,6 +220,10 @@ import { updateCameraHandler } from './renderer-process/cameras/update-camera-ha
 import { deleteCameraHandler } from './renderer-process/cameras/delete-camera-handler';
 import { capturePlayerViewHandler } from './renderer-process/counter-strike/capture-player-view-handler';
 import type { CapturePlayerViewPayload } from 'csdm/node/counter-strike/launcher/capture-player-view';
+import {
+  generateGrenadeScreenshotsHandler,
+  type GenerateGrenadeScreenshotsPayload,
+} from './renderer-process/counter-strike/generate-grenade-screenshots-handler';
 import { fetchPlayerHeatmapPointsHandler } from './renderer-process/player/fetch-player-heatmap-points-handler';
 import type { RenownAccount } from 'csdm/common/types/renown-account';
 import { addRenownAccountHandler } from './renderer-process/renown/add-renown-account-handler';
@@ -353,6 +357,10 @@ export interface RendererMessageHandlers {
   [RendererClientMessageName.DeleteRenownAccount]: Handler<string, RenownAccount[]>;
   [RendererClientMessageName.UpdateCurrentRenownAccount]: Handler<string, RenownAccount[]>;
   [RendererClientMessageName.CapturePlayerView]: Handler<Game, CapturePlayerViewPayload>;
+  [RendererClientMessageName.GenerateGrenadeScreenshots]: Handler<
+    GenerateGrenadeScreenshotsPayload,
+    string[] | WatchDemoErrorPayload | undefined
+  >;
 }
 
 // Mapping between message names and server handlers sent from the Electron renderer process to the WebSocket server.
@@ -466,4 +474,5 @@ export const rendererHandlers: RendererMessageHandlers = {
   [RendererClientMessageName.UpdateCurrentRenownAccount]: updateCurrentRenownAccountHandler,
   [RendererClientMessageName.WatchVideoSequences]: watchVideoSequencesHandler,
   [RendererClientMessageName.CapturePlayerView]: capturePlayerViewHandler,
+  [RendererClientMessageName.GenerateGrenadeScreenshots]: generateGrenadeScreenshotsHandler,
 };

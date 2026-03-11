@@ -19,6 +19,10 @@ import { Table } from 'csdm/ui/components/table/table';
 import { useTable } from 'csdm/ui/components/table/use-table';
 import { useGrenadesFinderColumns } from './use-grenades-finder-columns';
 import { useMapCanvas } from 'csdm/ui/hooks/use-map-canvas';
+import { RendererClientMessageName } from 'csdm/server/renderer-client-message-name';
+import { useWebSocketClient } from 'csdm/ui/hooks/use-web-socket-client';
+import { lastArrayItem } from 'csdm/common/array/last-array-item';
+import type { GrenadeScreenshotRequest } from 'csdm/common/types/grenade-screenshot';
 
 function getRowId(grenadeThrow: GrenadeThrow): string {
   return grenadeThrow.id;
@@ -31,6 +35,7 @@ type Props = {
 
 export function GrenadesFinder({ map, grenadesThrow }: Props) {
   const match = useCurrentMatch();
+  const client = useWebSocketClient();
   const { watchDemo, isKillCsRequired } = useCounterStrike();
   const { showDialog } = useDialog();
   const { showContextMenu } = useContextMenu();
@@ -41,7 +46,9 @@ export function GrenadesFinder({ map, grenadesThrow }: Props) {
     map,
     game: match.game,
     draw: async (interactiveCanvas, context) => {
-      const drawings = await buildGrenadeDrawings(filteredGrenadesThrow, selectedGrenadeThrow?.id, interactiveCanvas);
+      const selectedRows = table.getSelectedRows();
+      const selectedId = selectedRows.length === 1 ? selectedRows[0].id : undefined;
+      const drawings = await buildGrenadeDrawings(filteredGrenadesThrow, selectedId, interactiveCanvas);
       drawGrenadeDrawings(drawings, context, interactiveCanvas, hoveredIdRef);
     },
     onClick: () => {
@@ -59,16 +66,23 @@ export function GrenadesFinder({ map, grenadesThrow }: Props) {
 
       table.selectRow(hoveredIdRef.current);
       table.scrollToRow(hoveredIdRef.current);
-      const grenadeThrow = filteredGrenadesThrow.find((grenade) => {
-        return grenade.id === hoveredIdRef.current;
-      });
+      const selectedRows = table.getSelectedRows();
 
-      showContextMenu(event, <GrenadesFinderContextMenu grenadeThrow={grenadeThrow} onWatchClick={onWatchClick} />);
+      showContextMenu(
+        event,
+        <GrenadesFinderContextMenu
+          grenadesThrow={selectedRows}
+          onWatchClick={onWatchClick}
+          onGenerateScreenshotsClick={onGenerateScreenshotsClick}
+        />,
+      );
     },
   });
   const { canvasSize, setWrapper } = interactiveCanvas;
 
   const watchGrenadeThrow = () => {
+    const selectedRows = table.getSelectedRows();
+    const selectedGrenadeThrow = selectedRows[0];
     if (selectedGrenadeThrow === undefined) {
       return;
     }
@@ -89,10 +103,57 @@ export function GrenadesFinder({ map, grenadesThrow }: Props) {
     }
   };
 
+  const generateGrenadeScreenshots = () => {
+    const selectedRows = table.getSelectedRows();
+    if (selectedRows.length === 0) {
+      return;
+    }
+
+    const grenades: GrenadeScreenshotRequest[] = selectedRows.map((grenadeThrow, index) => {
+      const throwPosition = grenadeThrow.positions[0] ?? { x: 0, y: 0, z: 0 };
+      const landingPosition = lastArrayItem(grenadeThrow.positions) ?? throwPosition;
+
+      return {
+        grenadeIndex: index,
+        throwTick: grenadeThrow.tick,
+        throwerSteamId: grenadeThrow.throwerSteamId,
+        throwerYaw: grenadeThrow.throwerYaw,
+        throwerPitch: grenadeThrow.throwerPitch,
+        throwPosition,
+        landingPosition,
+      };
+    });
+
+    client.send({
+      name: RendererClientMessageName.GenerateGrenadeScreenshots,
+      payload: {
+        demoPath: match.demoFilePath,
+        tickrate: match.tickrate,
+        grenades,
+      },
+    });
+  };
+
+  const onGenerateScreenshotsClick = async () => {
+    const shouldKillCs = await isKillCsRequired();
+    if (shouldKillCs) {
+      showDialog(<CounterStrikeRunningDialog onConfirmClick={generateGrenadeScreenshots} />);
+    } else {
+      generateGrenadeScreenshots();
+    }
+  };
+
   const onContextMenu = (event: MouseEvent, table: TableInstance<GrenadeThrow>) => {
-    const grenadesThrow = table.getSelectedRows();
-    if (grenadesThrow.length > 0) {
-      showContextMenu(event, <GrenadesFinderContextMenu grenadeThrow={grenadesThrow[0]} onWatchClick={onWatchClick} />);
+    const selectedRows = table.getSelectedRows();
+    if (selectedRows.length > 0) {
+      showContextMenu(
+        event,
+        <GrenadesFinderContextMenu
+          grenadesThrow={selectedRows}
+          onWatchClick={onWatchClick}
+          onGenerateScreenshotsClick={onGenerateScreenshotsClick}
+        />,
+      );
     }
   };
 
@@ -101,10 +162,9 @@ export function GrenadesFinder({ map, grenadesThrow }: Props) {
     data: filteredGrenadesThrow,
     columns,
     getRowId,
-    rowSelection: 'single',
+    rowSelection: 'multiple',
     onContextMenu,
   });
-  const selectedGrenadeThrow = table.getSelectedRows()[0] ?? undefined;
 
   return (
     <div className="flex h-full">
