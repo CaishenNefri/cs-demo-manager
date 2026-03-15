@@ -229,10 +229,18 @@ export class JSONActionsFileGenerator {
     }
 
     if (this.sequences.length === 0) {
+      logger.warn('[JSONActionsFile] No sequences to write');
       return;
     }
 
-    await fs.writeFile(this.filePath, JSON.stringify(this.sequences, null, 2));
+    logger.log(`[JSONActionsFile] Writing ${this.sequences.length} sequences to: ${this.filePath}`);
+    logger.log(`[JSONActionsFile] Total actions:`, this.sequences.map((s, i) => `Seq ${i}: ${s.actions.length} actions`).join(', '));
+    
+    const content = JSON.stringify(this.sequences, null, 2);
+    await fs.writeFile(this.filePath, content);
+    
+    logger.log(`[JSONActionsFile] File written successfully`);
+    logger.log(`[JSONActionsFile] File content preview (first 2000 chars):`, content.substring(0, 2000));
   }
 
   private getValidTick(tick: number): number {

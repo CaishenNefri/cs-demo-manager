@@ -104,8 +104,11 @@ export function GrenadesFinder({ map, grenadesThrow }: Props) {
   };
 
   const generateGrenadeScreenshots = () => {
+    logger.log('[GrenadeScreenshot] generateGrenadeScreenshots called from UI');
     const selectedRows = table.getSelectedRows();
+    logger.log(`[GrenadeScreenshot] Selected rows: ${selectedRows.length}`);
     if (selectedRows.length === 0) {
+      logger.log('[GrenadeScreenshot] No rows selected, returning');
       return;
     }
 
@@ -124,6 +127,10 @@ export function GrenadesFinder({ map, grenadesThrow }: Props) {
       };
     });
 
+    logger.log('[GrenadeScreenshot] Sending message to server with grenades:', grenades);
+    logger.log(`[GrenadeScreenshot] Demo path: ${match.demoFilePath}`);
+    logger.log(`[GrenadeScreenshot] Tickrate: ${match.tickrate}`);
+    
     client.send({
       name: RendererClientMessageName.GenerateGrenadeScreenshots,
       payload: {
@@ -132,6 +139,7 @@ export function GrenadesFinder({ map, grenadesThrow }: Props) {
         grenades,
       },
     });
+    logger.log('[GrenadeScreenshot] Message sent to server');
   };
 
   const onGenerateScreenshotsClick = async () => {

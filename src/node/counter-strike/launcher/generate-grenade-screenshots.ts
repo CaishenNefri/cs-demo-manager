@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { JSONActionsFileGenerator } from 'csdm/node/counter-strike/json-actions-file/json-actions-file-generator';
 import { Game } from 'csdm/common/types/counter-strike';
 import type { GrenadeScreenshotRequest } from 'csdm/common/types/grenade-screenshot';
@@ -43,10 +44,18 @@ type Options = {
 };
 
 export async function createGrenadeScreenshotsJsonFile({ demoPath, tickrate, grenades, players }: Options) {
+  logger.log('[GrenadeScreenshot] Creating JSON actions file');
+  logger.log(`[GrenadeScreenshot] Demo path: ${demoPath}`);
+  logger.log(`[GrenadeScreenshot] Tickrate: ${tickrate}, rounded: ${Math.round(tickrate)}`);
+  logger.log(`[GrenadeScreenshot] Grenades:`, grenades);
+  
   const json = new JSONActionsFileGenerator(demoPath, Game.CS2);
   const roundedTickrate = Math.round(tickrate);
 
+  // Set movie output folder to the demo folder so screenshots are saved there
+  const demoFolderPath = path.dirname(demoPath);
   json.addExecCommand(1, 'sv_cheats 1');
+  json.addExecCommand(1, `movie_folder "${demoFolderPath}"`);
 
   for (let i = 0; i < grenades.length; i++) {
     const grenade = grenades[i];
@@ -66,6 +75,7 @@ export async function createGrenadeScreenshotsJsonFile({ demoPath, tickrate, gre
 
       // Take screenshot
       const screenshotName = getGrenadeScreenshotName(grenade.grenadeIndex, 'pov');
+      logger.log(`[GrenadeScreenshot] Adding POV screenshot command: startmovie ${screenshotName} jpg at tick ${grenade.throwTick}`);
       json.addExecCommand(grenade.throwTick, `startmovie ${screenshotName} jpg`);
       json.addExecCommand(grenade.throwTick + 1, 'endmovie');
       json.addGoToNextSequence(grenade.throwTick + 2);
@@ -81,6 +91,7 @@ export async function createGrenadeScreenshotsJsonFile({ demoPath, tickrate, gre
       json.addFocusCamera(setupTick, camera);
 
       const screenshotName = getGrenadeScreenshotName(grenade.grenadeIndex, 'third');
+      logger.log(`[GrenadeScreenshot] Adding THIRD screenshot command: startmovie ${screenshotName} jpg at tick ${grenade.throwTick}`);
       json.addExecCommand(grenade.throwTick, `startmovie ${screenshotName} jpg`);
       json.addExecCommand(grenade.throwTick + 1, 'endmovie');
       json.addGoToNextSequence(grenade.throwTick + 2);
@@ -96,6 +107,7 @@ export async function createGrenadeScreenshotsJsonFile({ demoPath, tickrate, gre
       json.addFocusCamera(setupTick, camera);
 
       const screenshotName = getGrenadeScreenshotName(grenade.grenadeIndex, 'overhead');
+      logger.log(`[GrenadeScreenshot] Adding OVERHEAD screenshot command: startmovie ${screenshotName} jpg at tick ${grenade.throwTick}`);
       json.addExecCommand(grenade.throwTick, `startmovie ${screenshotName} jpg`);
       json.addExecCommand(grenade.throwTick + 1, 'endmovie');
 
@@ -108,5 +120,7 @@ export async function createGrenadeScreenshotsJsonFile({ demoPath, tickrate, gre
     }
   }
 
+  logger.log(`[GrenadeScreenshot] Writing JSON actions file...`);
   await json.write();
+  logger.log(`[GrenadeScreenshot] JSON actions file written to: ${demoPath}.json`);
 }

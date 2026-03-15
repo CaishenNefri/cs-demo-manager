@@ -28,17 +28,20 @@ export type CapturePlayerViewPayload = CapturePlayerViewCS2 | CapturePlayerViewC
 
 function assertScreenshotFilesNotEmpty(paths: string[]) {
   if (paths.length === 0) {
+    logger.error('[Screenshot] No screenshot files found in recording folder');
     throw new RawFilesNotFoundError();
   }
 }
 async function assertRecordingFolderExists(folderPath: string) {
   const exists = await fs.pathExists(folderPath);
   if (!exists) {
+    logger.error(`[Screenshot] Recording folder does not exist: ${folderPath}`);
     throw new RawFilesNotFoundError();
   }
 }
 
 async function deleteScreenshotFiles(game: Game, recordingFolderPath: string) {
+  logger.log(`[Screenshot] Deleting previous screenshot files for game: ${game}`);
   if (game === Game.CSGO) {
     const images = await glob(`**/csdmcamera*.jpg`, {
       cwd: recordingFolderPath,
@@ -46,8 +49,10 @@ async function deleteScreenshotFiles(game: Game, recordingFolderPath: string) {
       absolute: true,
       onlyFiles: true,
     });
+    logger.log(`[Screenshot] Found ${images.length} old screenshot(s) to delete:`, images);
     await Promise.all(images.map((imagePath) => fs.remove(imagePath)));
   } else {
+    logger.log(`[Screenshot] Removing CS2 recording folder: ${recordingFolderPath}`);
     await fs.remove(recordingFolderPath);
   }
 }
@@ -68,11 +73,16 @@ async function deleteScreenshotFiles(game: Game, recordingFolderPath: string) {
 // For CS:GO this could also be done via the "screenshot" command or an internal interface call, but to keep the
 // behavior consistent between both games and maintain a single code path, we use the same method.
 export async function capturePlayerView(game: Game): Promise<CapturePlayerViewPayload> {
+  logger.log(`[Screenshot] Starting capturePlayerView for game: ${game}`);
   await assertCounterStrikeIsRunning();
+  logger.log('[Screenshot] Counter-Strike is running');
   const recordingFolderPath = await getRecordingFolderPath(game);
+  logger.log(`[Screenshot] Recording folder path: ${recordingFolderPath}`);
   await deleteScreenshotFiles(game, recordingFolderPath);
+  logger.log('[Screenshot] Previous screenshot files deleted');
 
   return new Promise<CapturePlayerViewPayload>((resolve, reject) => {
+    logger.log('[Screenshot] Sending CapturePlayerView message to game');
     sendMessageToGame({
       message: {
         name: GameServerMessageName.CapturePlayerView,
@@ -80,31 +90,39 @@ export async function capturePlayerView(game: Game): Promise<CapturePlayerViewPa
       },
       responseMessageName: GameClientMessageName.CapturePlayerViewResult,
       onResponse: async (coordinates) => {
+        logger.log('[Screenshot] Received response from game, coordinates:', coordinates);
         try {
           await assertRecordingFolderExists(recordingFolderPath);
+          logger.log('[Screenshot] Recording folder exists');
           const screenshotImages = await glob('**/csdmcamera*.jpg', {
             cwd: recordingFolderPath,
             followSymbolicLinks: false,
             absolute: true,
             onlyFiles: true,
           });
+          logger.log(`[Screenshot] Found ${screenshotImages.length} screenshot image(s):`, screenshotImages);
           assertScreenshotFilesNotEmpty(screenshotImages);
           const screenshotPath = lastArrayItem(screenshotImages);
+          logger.log(`[Screenshot] Selected screenshot path: ${screenshotPath}`);
           if (game === Game.CSGO) {
             if (!coordinates) {
+              logger.error('[Screenshot] No coordinates received from CSGO');
               return reject(new Error('No coordinates received from the game'));
             }
+            logger.log('[Screenshot] CSGO capture successful with coordinates:', coordinates);
             return resolve({
               game: Game.CSGO,
               screenshotPath,
               ...coordinates,
             });
           }
+          logger.log(`[Screenshot] CS2 capture successful, screenshot path: ${screenshotPath}`);
           return resolve({
             game: Game.CS2,
             screenshotPath,
           });
         } catch (error) {
+          logger.error('[Screenshot] Error during capture:', error);
           reject(error);
         }
       },

@@ -77,17 +77,21 @@ export async function sendMessageToGame<MessageName extends GameClientMessageNam
   responseMessageName,
   onResponse,
 }: SendMessageToGameOptions<MessageName>): Promise<void> {
+  logger.log(`[Screenshot] sendMessageToGame called, message: ${message.name}, responseMessageName: ${responseMessageName}`);
   if (!server.isGameConnected()) {
+    logger.error('[Screenshot] Counter-Strike is not connected to WebSocket');
     throw new CounterStrikeNotConnected();
   }
 
   let hasReceivedMessage = false;
   const handleResponse = (data: GameClientMessagePayload[MessageName]) => {
+    logger.log(`[Screenshot] Received response for ${responseMessageName}:`, data);
     hasReceivedMessage = true;
     onResponse?.(data);
   };
 
   server.addGameMessageListener(responseMessageName, handleResponse);
+  logger.log(`[Screenshot] Sending message to game process: ${message.name}`);
   server.sendMessageToGameProcess(message);
 
   await sleep(2000);
